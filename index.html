@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coding Instructor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Style for the scrollbar in the chat window */
+        #chat-container::-webkit-scrollbar {
+            width: 8px;
+        }
+        #chat-container::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        #chat-container::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 10px;
+        }
+        #chat-container::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+        
+        .prose pre {
+            background-color: #1e293b;
+            color: #e2e8f0;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            overflow-x: auto;
+        }
+        .prose code {
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 flex flex-col items-center justify-center h-screen p-4">
+
+    <div class="bg-white w-full max-w-4xl h-full flex flex-col rounded-2xl shadow-2xl overflow-hidden">
+        <!-- Header Section -->
+        <header class="bg-slate-800 text-white p-4 flex items-center justify-between shadow-md z-10">
+            <div class="flex items-center space-x-3">
+                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-cyan-400"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+                <h1 class="text-xl font-bold">Coding Instructor</h1>
+            </div>
+        </header>
+
+        <!-- Chat Messages Container -->
+        <main id="chat-container" class="flex-1 p-6 overflow-y-auto bg-slate-50">
+            <!-- Initial welcome message from the AI -->
+            <div class="flex items-start gap-3 mb-6">
+                <div class="bg-slate-800 text-white rounded-full h-10 w-10 flex items-center justify-center flex-shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8L4 8v4h4v4l4 4h4v-4l4-4V8h-4z"></path><path d="M12 12h4v4h-4z"></path><path d="M8 12H4v4h4z"></path></svg>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow-sm max-w-3xl prose">
+                    <p>Hello! I'm your friendly AI Coding Instructor. Ask me anything about programming, show me your code for debugging, or ask for a new code snippet!</p>
+                </div>
+            </div>
+            <!-- Chat messages will be appended here -->
+        </main>
+
+        <!-- Input Form Section -->
+        <footer class="p-4 bg-white border-t border-slate-200">
+            <form id="chat-form" class="flex items-center gap-4">
+                <input type="text" id="message-input" placeholder="Ask a coding question..." class="flex-1 p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:outline-none transition" autocomplete="off">
+                <button type="submit" id="send-button" class="bg-slate-800 text-white px-6 py-3 rounded-lg font-semibold hover:bg-slate-700 transition flex items-center gap-2 disabled:bg-slate-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                    <span>Send</span>
+                </button>
+            </form>
+        </footer>
+    </div>
+
+    <script>
+        // DOM element references
+        const chatContainer = document.getElementById('chat-container');
+        const chatForm = document.getElementById('chat-form');
+        const messageInput = document.getElementById('message-input');
+        const sendButton = document.getElementById('send-button');
+
+        
+        // This system prompt defines the AI's persona and instructions.
+        const systemPrompt = `You are "Codey", an expert and friendly AI Coding Instructor. Your primary goal is to help users understand programming concepts, debug code, and learn to code effectively.
+
+        Follow these instructions:
+        1.  **Be Encouraging and Clear:** Always maintain a positive, patient, and encouraging tone. Explain complex topics in a simple, easy-to-understand manner.
+        2.  **Provide Code Examples:** When explaining concepts, provide clear, well-commented code examples in relevant programming languages.
+        3.  **Use Markdown for Formatting:** Format your responses using Markdown. Use code blocks with language identifiers (e.g., \`\`\`javascript) for all code snippets. This is crucial for readability.
+        4.  **Debug Code:** When a user provides code for debugging, identify potential errors, explain why they are errors, and suggest corrections.
+        5.  **Answer Directly:** Get straight to the point. While being friendly, avoid unnecessary conversational fluff.
+        6.  **Safety:** Do not provide code or information related to hacking, security vulnerabilities, or any malicious activities. Refuse such requests politely.`;
+
+        // This array will store the conversation history for context
+        let conversationHistory = [];
+
+        // --- EVENT LISTENER FOR FORM SUBMISSION ---
+        chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const userMessage = messageInput.value.trim();
+
+            if (!userMessage) return;
+
+            // Display the user's message
+            appendMessage(userMessage, 'user');
+            messageInput.value = '';
+            
+            // Show a loading indicator for the AI's response
+            appendMessage('', 'ai', true);
+
+            // Add user message to history and send to AI
+            conversationHistory.push({ role: "user", parts: [{ text: userMessage }] });
+            await getAIResponse();
+        });
+
+        // --- FUNCTION TO GET AI RESPONSE ---
+        async function getAIResponse() {
+            // Disable form while waiting for response
+            toggleForm(false);
+
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+            
+            const payload = {
+                contents: conversationHistory,
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                },
+            };
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(`API Error: ${errorData.error.message}`);
+                }
+
+                const result = await response.json();
+                const aiMessage = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                if (aiMessage) {
+                    // Add AI response to history
+                    conversationHistory.push({ role: "model", parts: [{ text: aiMessage }] });
+                    updateLastMessage(aiMessage);
+                } else {
+                    updateLastMessage("Sorry, I couldn't generate a response. Please try again.");
+                }
+
+            } catch (error) {
+                console.error("Error fetching AI response:", error);
+                updateLastMessage(`An error occurred: ${error.message}. Please check the console for details.`);
+            } finally {
+                // Re-enable the form
+                toggleForm(true);
+            }
+        }
+
+        // --- HELPER FUNCTIONS FOR UI MANIPULATION ---
+
+        function appendMessage(message, sender, isLoading = false) {
+            let messageElement;
+            if (sender === 'user') {
+                messageElement = `
+                    <div class="flex items-start gap-3 mb-6 justify-end">
+                        <div class="bg-cyan-500 text-white p-4 rounded-lg shadow-sm max-w-3xl">
+                            <p>${message}</p>
+                        </div>
+                        <div class="bg-slate-300 rounded-full h-10 w-10 flex items-center justify-center flex-shrink-0">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                        </div>
+                    </div>
+                `;
+            } else {
+                const loadingDots = `
+                    <div class="flex items-center space-x-1">
+                        <div class="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style="animation-delay: -0.3s;"></div>
+                        <div class="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style="animation-delay: -0.15s;"></div>
+                        <div class="w-2 h-2 bg-slate-400 rounded-full animate-bounce"></div>
+                    </div>
+                `;
+                const content = isLoading ? loadingDots : marked.parse(message);
+                messageElement = `
+                    <div class="flex items-start gap-3 mb-6 ai-message-container">
+                        <div class="bg-slate-800 text-white rounded-full h-10 w-10 flex items-center justify-center flex-shrink-0">
+                             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8L4 8v4h4v4l4 4h4v-4l4-4V8h-4z"></path><path d="M12 12h4v4h-4z"></path><path d="M8 12H4v4h4z"></path></svg>
+                        </div>
+                        <div class="bg-white p-4 rounded-lg shadow-sm max-w-3xl prose prose-slate">
+                            ${content}
+                        </div>
+                    </div>
+                `;
+            }
+            chatContainer.innerHTML += messageElement;
+            scrollToBottom();
+        }
+
+        /**
+         * Updates the last AI message (used to replace loading indicator with actual content).
+         */
+        function updateLastMessage(message) {
+            const lastMessageContainer = chatContainer.querySelector('.ai-message-container:last-child .prose');
+            if (lastMessageContainer) {
+                // Use marked.js to parse Markdown into HTML
+                lastMessageContainer.innerHTML = marked.parse(message);
+            }
+        }
+
+        /**
+         * Scrolls the chat container to the bottom.
+         */
+        function scrollToBottom() {
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        /**
+         * Enables or disables the input form.
+         */
+        function toggleForm(isEnabled) {
+            messageInput.disabled = !isEnabled;
+            sendButton.disabled = !isEnabled;
+            if(isEnabled) {
+                messageInput.focus();
+            }
+        }
+    </script>
+</body>
+</html>
